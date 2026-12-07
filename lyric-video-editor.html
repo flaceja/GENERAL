@@ -131,6 +131,9 @@ button{touch-action:manipulation}
         <label><input type="checkbox" id="split" checked> jedes Wort einzeln</label>
         <button id="bReplace">Ersetzen</button>
         <button id="bAppend">Anhängen</button>
+        <span style="flex-basis:100%"></span>
+        <label>Audio-Version <select id="wsel"><option value="1">Original-Clip (0–20 s)</option><option value="0.8">20 % langsamer</option><option value="0.85">15 % langsamer</option><option value="0.75">25 % langsamer</option></select></label>
+        <button id="bWhisper" class="pri" title="Wortzeiten, mit Whisper aus dem Song ermittelt">Zeiten automatisch (Whisper)</button>
         <button id="bSpread" title="Verteilt alle Wörter gleichmäßig über die Audiolänge als Startpunkt">Gleichmäßig verteilen</button>
       </div>
     </details>
@@ -291,6 +294,25 @@ function applyLyrics(replace){
 }
 $('#bReplace').onclick=async()=>{if(cues.some(c=>c.start!=null)&&!(await askConfirm('Alle bisherigen Einblendungen und Zeiten ersetzen?')))return;applyLyrics(true)};
 $('#bAppend').onclick=()=>applyLyrics(false);
+
+/* ---------- Whisper-Zeiten (aus dem 0-20-s-Clip ermittelt) ---------- */
+const WHISPER_LINES=[
+ [['Hope',6.86],['you',7.92],['save',8.04],['time',8.36],['for',9.06],['the',9.58],['moonlight',9.74]],
+ [['Moonlight',10.98],['moonlight',12.10],['bae',13.54]],
+ [['Hope',14.32],['you',14.76],['save',15.00],['time',15.20],['for',15.84],['the',16.48],['moonlight',16.66]],
+ [['Moonlight',18.06],['moonlight',19.12]]];
+async function applyWhisper(){
+  if(cues.some(c=>c.start!=null)&&!(await askConfirm('Bisherige Einblendungen durch die Whisper-Zeiten ersetzen?')))return;
+  const sp=+$('#wsel').value,flat=[];
+  WHISPER_LINES.forEach(l=>l.forEach(([w,t],i)=>flat.push({w,t:t/sp,fx:i?'add':'slam'})));
+  const endT=Math.min(dur||99,20/sp);
+  snapshot();
+  cues=flat.map((x,i)=>({id:nextId++,text:x.w,start:r2(x.t),end:r2(i+1<flat.length?flat[i+1].t:endT),bg:'auto',fx:x.fx}));
+  tapIdx=cues.length;sel=null;refresh();
+  if(audio.src)audio.currentTime=Math.max(0,cues[0].start-.5);
+  msg('Whisper-Zeiten gesetzt. Das ist ein Startwert: Stelle prüfen und einzelne Wörter nachziehen.',7000);
+}
+$('#bWhisper').onclick=applyWhisper;
 
 /* ---------- Gleichmäßig verteilen ---------- */
 function spread(){
