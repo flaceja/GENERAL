@@ -93,9 +93,10 @@ kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;
       <summary>2. Lyrics eingeben</summary>
       <textarea id="lyr" placeholder="Eine Zeile = eine Einblendung. Schreib den Text so, wie er erscheinen soll."></textarea>
       <div class="bar">
-        <label><input type="checkbox" id="split"> jedes Wort einzeln</label>
+        <label><input type="checkbox" id="split" checked> jedes Wort einzeln</label>
         <button id="bReplace">Ersetzen</button>
         <button id="bAppend">Anhängen</button>
+        <button id="bSpread" title="Verteilt alle Wörter gleichmäßig über die Audiolänge als Startpunkt">Gleichmäßig verteilen</button>
       </div>
     </details>
     <div id="list"></div>
@@ -218,7 +219,8 @@ $('#fAudio').onchange=async e=>{
     for(let i=0;i<n;i++){let m=0;const a=Math.floor(i*step),b=Math.min(ch.length,Math.floor((i+1)*step));for(let j=a;j<b;j+=4){const v=Math.abs(ch[j]);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
     if(mx>0)for(let i=0;i<n;i++)peaks[i]/=mx;
   }catch(err){peaks=null}
-  setZoom($('#zoom').value);msg('Audio geladen: '+fmt(dur));
+  setZoom($('#zoom').value);
+  if(cues.length&&!cues.some(c=>c.start!=null)){spread();msg('Audio geladen. Text ist gleichmäßig verteilt, damit du ihn siehst. Jetzt Tap-Modus nutzen.',6000)}else msg('Audio geladen: '+fmt(dur));
 };
 audio.onplay=()=>$('#bPlay').textContent='⏸ Pause';
 audio.onpause=()=>$('#bPlay').textContent='▶ Play';
@@ -241,6 +243,16 @@ function applyLyrics(replace){
 }
 $('#bReplace').onclick=()=>{if(cues.some(c=>c.start!=null)&&!confirm('Alle bisherigen Einblendungen und Zeiten ersetzen?'))return;applyLyrics(true)};
 $('#bAppend').onclick=()=>applyLyrics(false);
+
+/* ---------- Gleichmäßig verteilen ---------- */
+function spread(){
+  if(!cues.length)return;
+  const total=dur||20;let w=cues.map(c=>c.text.length+3),sum=w.reduce((a,b)=>a+b,0),t=0;
+  snapshot();
+  cues.forEach((c,i)=>{c.start=r2(t);t+=w[i]/sum*total;c.end=r2(Math.min(total,t));c.gap=false});
+  tapIdx=cues.length;refresh();
+}
+$('#bSpread').onclick=()=>{if(cues.some(c=>c.start!=null)&&!confirm('Alle Zeiten überschreiben und gleichmäßig neu verteilen?'))return;spread();msg('Gleichmäßig verteilt. Jetzt im Tap-Modus oder per Ziehen genau machen.')};
 
 /* ---------- Tap-Modus ---------- */
 function setTapMode(on){
@@ -431,6 +443,8 @@ $('#bExport').onclick=async()=>{
 function loop(){
   if(!exporting){
     draw(audio.currentTime,cx,cv.width);
+    if(!placed().length){cx.save();cx.fillStyle='#888';cx.font='15px system-ui';cx.textAlign='center';
+      cx.fillText(audio.src?'Noch keine Zeiten: „Gleichmäßig verteilen“ oder Tap-Modus':'Zuerst oben „1. Audio laden“',cv.width/2,cv.height-24);cx.restore()}
     $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(dur);
     const x=audio.currentTime*pps;$('#ph').style.left=x+'px';
     if(!audio.paused){const l=scroll.scrollLeft,w=scroll.clientWidth;if(x>l+w-40||x<l)scroll.scrollLeft=Math.max(0,x-60)}
@@ -442,6 +456,10 @@ $('#fsize').oninput=save;
 
 try{const s=JSON.parse(localStorage.getItem('lyricEditor')||'null');
   if(s){cues=s.cues||[];nextId=s.nextId||1;if(s.s){$('#fsize').value=s.s.fsize;$('#bgStart').value=s.s.bgStart;$('#tapOff').value=s.s.tapOff}}}catch(e){}
+if(!cues.length){
+  $('#lyr').value='Hope you save time for the moonlight\nMoonlight, moonlight, bae\nHope you save time for the moonlight\nMoonlight, moonlight';
+  $('#split').checked=true;applyLyrics(true);
+}
 renderList();renderTimeline();loop();
 </script>
 </body>
