@@ -39,9 +39,9 @@ textarea{width:100%;height:110px;margin:8px 0;resize:vertical}
 .tl{background:#1d2026;border-top:1px solid #2b2f37;padding:6px 10px 10px}
 .tlbar{display:flex;gap:10px;align-items:center;margin-bottom:4px}
 #scroll{overflow-x:auto;overflow-y:hidden;background:#101216;border:1px solid #2b2f37;border-radius:6px}
-#inner{position:relative;height:164px;user-select:none;touch-action:none}
+#inner{position:relative;height:164px;user-select:none;touch-action:pan-x pan-y}
 #wave{position:absolute;left:0;top:0;height:100px;display:block}
-.blk{position:absolute;height:26px;border-radius:4px;border:1px solid #666;font-size:12px;line-height:24px;padding:0 8px;overflow:hidden;white-space:nowrap;cursor:grab}
+.blk{touch-action:none;position:absolute;height:26px;border-radius:4px;border:1px solid #666;font-size:12px;line-height:24px;padding:0 8px;overflow:hidden;white-space:nowrap;cursor:grab}
 .blk.b{background:#222;color:#fff}.blk.w{background:#e8e8e8;color:#000}
 .blk.sel{outline:2px solid #3b82f6;z-index:3}
 .blk i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:rgba(80,140,255,.55)}
@@ -50,6 +50,35 @@ textarea{width:100%;height:110px;margin:8px 0;resize:vertical}
 #ph{position:absolute;top:0;bottom:0;width:2px;background:#ef4444;pointer-events:none;z-index:5}
 #msg{position:fixed;right:14px;bottom:14px;background:#2b2f37;border:1px solid #3a3f49;padding:10px 14px;border-radius:8px;display:none;max-width:380px;z-index:20}
 kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;font-size:12px}
+button{touch-action:manipulation}
+.mob{display:none}
+#dlg,#resMod{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;align-items:center;justify-content:center;padding:16px}
+.card{background:#1d2026;border:1px solid #3a3f49;border-radius:10px;padding:16px;max-width:420px;width:100%}
+.card p{margin:0 0 12px}.card .bar{justify-content:flex-end}
+#resMod video{width:100%;max-height:60vh;background:#000;border-radius:6px;margin-bottom:10px}
+#tapRow{display:none;gap:8px;width:100%}
+#tapRow #bTap{flex:1}
+@media (pointer:coarse){.blk{height:34px;line-height:32px}.blk i{width:18px}}
+@media (max-width:820px){
+  body{height:auto;overflow:auto;display:block}
+  header h1{display:none}
+  main{display:block;padding:8px}
+  .left,.right{overflow:visible;margin-bottom:8px}
+  #cv{max-width:min(100%,42vh)}
+  .mob{display:flex}
+  .hint.mob{display:block}
+  .desk{display:none}
+  input,select,textarea,button{font-size:16px}
+  button{padding:10px 12px;min-height:44px}
+  #tapRow #bTap{padding:28px 10px;font-size:24px}
+  #list{max-height:55vh;overflow:auto}
+  .row{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #2b2f37;padding:6px 3px}
+  .row .n{width:24px}.row .t{flex:1 1 60%}
+  .row .s,.row .e{flex:1 1 70px;width:auto}
+  .row .bg,.row .fx{flex:1 1 100px;width:auto}
+  .tl{padding:6px 8px 12px}
+  #msg{left:10px;right:10px;max-width:none;bottom:10px}
+}
 </style>
 </head>
 <body>
@@ -76,14 +105,20 @@ kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;
     </div>
     <div class="bar">
       <button id="bTapMode">3. Tap-Modus: aus</button>
-      <button id="bTap" style="display:none">TAP</button>
+      <div id="tapRow"><button id="bTap">TAP</button><button id="bTapEnd" title="Text ausblenden (Pause)">Ende</button></div>
       <label title="Menschen tippen ca. 0,1 s zu spät. Der Wert wird abgezogen.">Reaktions-Offset <input id="tapOff" type="number" value="100" step="10" style="width:64px"> ms</label>
     </div>
     <div class="bar">
       <label>Schriftgröße <input id="fsize" type="range" min="40" max="200" value="100"></label>
       <label>Start-Hintergrund <select id="bgStart"><option value="black">schwarz</option><option value="white">weiß</option></select></label>
     </div>
-    <div class="hint">
+    <div class="bar mob" id="fine" style="flex-wrap:wrap">
+      <button id="fBack">◀ −0,05</button><button id="fFwd">+0,05 ▶</button>
+      <button id="fStart" title="Start des gewählten Worts auf aktuelle Position">Start = jetzt</button>
+      <button id="fEnd">Ende = jetzt</button><button id="fDel">Löschen</button>
+    </div>
+    <div class="hint mob">Wort in Liste oder Timeline antippen = auswählen. Dann ◀ ▶ zum Feinverschieben, „Start/Ende = jetzt“ setzt es auf die Abspielposition. Blöcke in der Timeline lassen sich ziehen.</div>
+    <div class="hint desk">
       <b>Tap-Modus:</b> Leertaste startet das Audio, danach jedes Mal <kbd>Leertaste</kbd> = nächstes Wort erscheint. <kbd>Enter</kbd> = Text ausblenden (Pause).<br>
       <b>Effekte (aus dem Referenzvideo nachgebaut):</b> <i>Cut</i> = neue Zeile, Hintergrund wechselt, Wort kommt riesig und rastet in 4 Frames ein. <i>Wort anhängen</i> = Wort wird an die laufende Zeile gehängt, Zeile springt in die Mitte, neues Wort mit Wisch.<br><b>Feintuning:</b> Blöcke in der Timeline ziehen, Kanten ziehen. <kbd>I</kbd>/<kbd>O</kbd> = Start/Ende des gewählten Blocks auf Abspielposition. <kbd>,</kbd>/<kbd>.</kbd> = Block ±0,05 s. <kbd>←</kbd>/<kbd>→</kbd> = Spulen. <kbd>Entf</kbd> = löschen.
     </div>
@@ -107,6 +142,8 @@ kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;
     <label><input type="checkbox" id="snap" checked> Einrasten</label></div>
   <div id="scroll"><div id="inner"><canvas id="wave"></canvas><div id="ph"></div></div></div>
 </section>
+<div id="dlg"><div class="card"><p id="dlgT"></p><div class="bar"><button id="dlgN">Abbrechen</button><button id="dlgY" class="pri">OK</button></div></div></div>
+<div id="resMod"><div class="card"><p id="resT"></p><video id="resV" controls playsinline></video><div class="bar"><button id="resS" class="pri">Speichern</button><button id="resC">Schließen</button></div></div></div>
 <audio id="audio" preload="auto"></audio>
 <div id="msg"></div>
 
@@ -116,6 +153,16 @@ const audio=$('#audio'), cv=$('#cv'), cx=cv.getContext('2d');
 let cues=[], nextId=1, sel=null, tapIdx=0, tapMode=false, dur=0, peaks=null, pps=80, undo=[], exporting=false;
 
 /* ---------- Helfer ---------- */
+function askConfirm(t){return new Promise(r=>{
+  $('#dlgT').textContent=t;$('#dlg').style.display='flex';
+  const done=v=>{$('#dlg').style.display='none';r(v)};
+  $('#dlgY').onclick=()=>done(true);$('#dlgN').onclick=()=>done(false);});}
+let DL=null;
+async function saveFile(blob,name){
+  if(typeof claude!=='undefined'&&claude.use){try{if(!DL)DL=await claude.use('downloads')}catch(e){}}
+  if(DL){try{await DL.save({filename:name,data:blob});return true}catch(e){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return false;
+}
 const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')};
 const r2=x=>Math.round(x*100)/100;
 function msg(t,ms=4000){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);if(ms)msg.t=setTimeout(()=>m.style.display='none',ms)}
@@ -165,7 +212,8 @@ function smear(ctx,str,x,y,size,sc,color,align,span,W,alpha){
   put(ctx,str,x,y,size,sc,alpha,color,align,W*.002);
 }
 function draw(t,ctx,W){
-  const arr=placed(),L=layout(arr),c=activeCue(t,arr),f=c?(t-c.start)/FR:0;
+  const arr=placed(),L=layout(arr),c=activeCue(t,arr);let f=c?(t-c.start)/FR:0;
+  if(c&&arr[0]===c&&c.start<.05&&c.fx==='slam')f=99; // erstes Wort am Videostart: kein Slam, wie im Referenzvideo
   let bgv;
   if(c){const I=L.get(c);bgv=val(I.bg);
     if(c.fx==='slam'&&I.prevBg){const m=f<1?.22:f<2?.78:1;bgv=val(I.prevBg)*(1-m)+val(I.bg)*m}}
@@ -241,7 +289,7 @@ function applyLyrics(replace){
   $('#lyr').value='';refresh();
   msg(items.length+' Einblendungen angelegt. Weiter mit Tap-Modus.');
 }
-$('#bReplace').onclick=()=>{if(cues.some(c=>c.start!=null)&&!confirm('Alle bisherigen Einblendungen und Zeiten ersetzen?'))return;applyLyrics(true)};
+$('#bReplace').onclick=async()=>{if(cues.some(c=>c.start!=null)&&!(await askConfirm('Alle bisherigen Einblendungen und Zeiten ersetzen?')))return;applyLyrics(true)};
 $('#bAppend').onclick=()=>applyLyrics(false);
 
 /* ---------- Gleichmäßig verteilen ---------- */
@@ -252,12 +300,12 @@ function spread(){
   cues.forEach((c,i)=>{c.start=r2(t);t+=w[i]/sum*total;c.end=r2(Math.min(total,t));c.gap=false});
   tapIdx=cues.length;refresh();
 }
-$('#bSpread').onclick=()=>{if(cues.some(c=>c.start!=null)&&!confirm('Alle Zeiten überschreiben und gleichmäßig neu verteilen?'))return;spread();msg('Gleichmäßig verteilt. Jetzt im Tap-Modus oder per Ziehen genau machen.')};
+$('#bSpread').onclick=async()=>{if(cues.some(c=>c.start!=null)&&!(await askConfirm('Alle Zeiten überschreiben und gleichmäßig neu verteilen?')))return;spread();msg('Gleichmäßig verteilt. Jetzt im Tap-Modus oder per Ziehen genau machen.')};
 
 /* ---------- Tap-Modus ---------- */
 function setTapMode(on){
   tapMode=on;$('#bTapMode').textContent='3. Tap-Modus: '+(on?'AN':'aus');$('#bTapMode').classList.toggle('on',on);
-  $('#bTap').style.display=on?'':'none';
+  $('#tapRow').style.display=on?'flex':'none';
   if(on){const i=cues.findIndex(c=>c.start==null);if(i>=0)tapIdx=i;}
   renderList();
 }
@@ -274,7 +322,16 @@ function tapEnd(){
   const p=cues[tapIdx-1];if(!p||p.start==null)return;
   snapshot();p.end=r2(Math.max(p.start+.05,audio.currentTime-($('#tapOff').value/1000)*audio.playbackRate));p.gap=true;refresh();
 }
-$('#bTap').onmousedown=e=>{e.preventDefault();tap()};
+const tapOrPlay=()=>{if(audio.paused)togglePlay();else tap()};
+$('#bTap').onpointerdown=e=>{e.preventDefault();tapOrPlay()};
+$('#bTapEnd').onpointerdown=e=>{e.preventDefault();tapEnd()};
+/* Feintuning ohne Tastatur (Handy) */
+const selCue=()=>cues.find(x=>x.id===sel);
+const nudge=d=>{const c=selCue();if(!c||c.start==null)return msg('Erst ein Wort mit Zeit antippen.');snapshot();c.start=Math.max(0,r2(c.start+d));if(c.end!=null)c.end=r2(c.end+d);refresh();audio.currentTime=c.start};
+$('#fBack').onclick=()=>nudge(-.05);$('#fFwd').onclick=()=>nudge(.05);
+$('#fStart').onclick=()=>{const c=selCue();if(!c)return msg('Erst ein Wort antippen.');snapshot();c.start=r2(audio.currentTime);if(c.end==null||c.end<=c.start)c.end=r2(c.start+.6);refresh()};
+$('#fEnd').onclick=()=>{const c=selCue();if(!c||c.start==null)return msg('Erst ein Wort mit Zeit antippen.');snapshot();c.end=Math.max(r2(audio.currentTime),r2(c.start+.05));refresh()};
+$('#fDel').onclick=async()=>{const c=selCue();if(!c)return msg('Erst ein Wort antippen.');if(!(await askConfirm('„'+c.text+'“ löschen?')))return;snapshot();cues=cues.filter(x=>x!==c);sel=null;refresh()};
 
 /* ---------- Liste ---------- */
 function renderList(){
@@ -313,6 +370,7 @@ function select(id,scroll){
 function refresh(){renderList();renderTimeline();save()}
 
 /* ---------- Timeline ---------- */
+const LH=matchMedia('(pointer:coarse)').matches?38:28;
 const scroll=$('#scroll'), inner=$('#inner'), wave=$('#wave'), wctx=wave.getContext('2d');
 function setZoom(v){
   pps=+v;if(dur)pps=Math.min(pps,Math.floor(30000/dur));
@@ -321,7 +379,7 @@ function setZoom(v){
 $('#zoom').oninput=e=>setZoom(e.target.value);
 function renderTimeline(){
   const W=Math.max(300,Math.ceil(dur*pps)+40);
-  inner.style.width=W+'px';wave.width=W;wave.style.width=W+'px';wave.height=100;
+  inner.style.width=W+'px';inner.style.height=(104+2*LH+4)+'px';wave.width=W;wave.style.width=W+'px';wave.height=100;
   wctx.clearRect(0,0,W,100);
   wctx.fillStyle='#8a93a3';wctx.font='11px system-ui';wctx.strokeStyle='#2b2f37';
   const step=pps>=150?.5:pps>=60?1:pps>=25?5:10;
@@ -333,7 +391,7 @@ function renderTimeline(){
   arr.forEach((c,i)=>{
     const b=document.createElement('div');b.dataset.id=c.id;
     b.className='blk '+(bgFor(c,arr)==='black'?'b':'w')+(c.id===sel?' sel':'');
-    b.style.top=(104+(i%2)*28)+'px';
+    b.style.top=(104+(i%2)*LH)+'px';
     b.innerHTML='<i class="l"></i><span></span><i class="r"></i>';
     b.querySelector('span').textContent=c.text;
     place(c,b);inner.appendChild(b);
@@ -345,7 +403,7 @@ let drag=null;
 inner.addEventListener('pointerdown',e=>{
   const b=e.target.closest('.blk');
   const x=e.clientX-inner.getBoundingClientRect().left;
-  if(!b){drag={mode:'seek'};audio.currentTime=Math.min(dur,Math.max(0,x/pps));inner.setPointerCapture(e.pointerId);return}
+  if(!b){drag={mode:'seek',mouse:e.pointerType==='mouse'};audio.currentTime=Math.min(dur,Math.max(0,x/pps));if(drag.mouse)inner.setPointerCapture(e.pointerId);return}
   const c=cues.find(z=>z.id===+b.dataset.id);select(c.id,false);
   const mode=e.target.classList.contains('l')?'l':e.target.classList.contains('r')?'r':'m';
   drag={mode,c,b,x0:e.clientX,s0:c.start,e0:c.end!=null?c.end:c.start+.6,moved:false};
@@ -353,7 +411,7 @@ inner.addEventListener('pointerdown',e=>{
 });
 inner.addEventListener('pointermove',e=>{
   if(!drag)return;
-  if(drag.mode==='seek'){const x=e.clientX-inner.getBoundingClientRect().left;audio.currentTime=Math.min(dur,Math.max(0,x/pps));return}
+  if(drag.mode==='seek'){if(!drag.mouse)return;const x=e.clientX-inner.getBoundingClientRect().left;audio.currentTime=Math.min(dur,Math.max(0,x/pps));return}
   const dx=(e.clientX-drag.x0)/pps;if(!drag.moved&&Math.abs(dx)*pps<3)return;
   if(!drag.moved){snapshot();drag.moved=true}
   const c=drag.c,snapOn=$('#snap').checked,pts=[];
@@ -366,6 +424,7 @@ inner.addEventListener('pointermove',e=>{
   const row=document.querySelector(`.row[data-id="${c.id}"]`);
   if(row){row.querySelector('.s').value=c.start;row.querySelector('.e').value=c.end}
 });
+inner.addEventListener('pointercancel',()=>{drag=null});
 inner.addEventListener('pointerup',()=>{const m=drag&&drag.moved;drag=null;if(m)refresh()});
 
 /* ---------- Tastatur ---------- */
@@ -373,7 +432,7 @@ document.addEventListener('keydown',e=>{
   const tag=e.target.tagName;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&tag!=='TEXTAREA'){e.preventDefault();doUndo();return}
   if(tag==='INPUT'&&e.target.type!=='range'&&e.target.type!=='checkbox'||tag==='TEXTAREA'||tag==='SELECT')return;
-  if(e.key===' '){e.preventDefault();if(tapMode&&!audio.paused)tap();else togglePlay();return}
+  if(e.key===' '){e.preventDefault();tapOrPlay();return}
   if(e.key==='Enter'&&tapMode){e.preventDefault();tapEnd();return}
   const c=cues.find(x=>x.id===sel);
   if(e.key==='ArrowLeft'){audio.currentTime=Math.max(0,audio.currentTime-(e.shiftKey?.1:1));e.preventDefault()}
@@ -388,7 +447,7 @@ $('#bUndo').onclick=doUndo;
 
 /* ---------- Projekt speichern/laden ---------- */
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-$('#bSave').onclick=()=>download(new Blob([JSON.stringify({cues,nextId,fsize:$('#fsize').value,bgStart:$('#bgStart').value},null,1)],{type:'application/json'}),'lyric-projekt.json');
+$('#bSave').onclick=()=>saveFile(new Blob([JSON.stringify({cues,nextId,fsize:$('#fsize').value,bgStart:$('#bgStart').value},null,1)],{type:'application/json'}),'lyric-projekt.json');
 $('#bLoad').onclick=()=>$('#fProj').click();
 $('#fProj').onchange=async e=>{
   try{const j=JSON.parse(await e.target.files[0].text());snapshot();cues=j.cues||[];nextId=j.nextId||cues.length+1;
@@ -408,7 +467,7 @@ function ensureAC(){
 $('#bExport').onclick=async()=>{
   if(exporting)return;
   if(!audio.src)return msg('Zuerst Audio laden.');
-  if(!placed().length&&!confirm('Es sind noch keine Zeiten gesetzt. Trotzdem exportieren?'))return;
+  if(!placed().length&&!(await askConfirm('Es sind noch keine Zeiten gesetzt. Trotzdem exportieren?')))return;
   if(!window.MediaRecorder)return msg('Dieser Browser kann keine Videos aufnehmen. Bitte Chrome oder Edge verwenden.',0);
   ensureAC();if(AC.state==='suspended')await AC.resume();
   const W=+$('#xres').value, ec=document.createElement('canvas');ec.width=ec.height=W;const ectx=ec.getContext('2d');
@@ -435,8 +494,13 @@ $('#bExport').onclick=async()=>{
   audio.pause();rec.stop();await done;
   mon.gain.value=1;exporting=false;$('#speed').onchange();
   const ext=mime.startsWith('video/mp4')?'mp4':'webm';
-  download(new Blob(chunks,{type:mime.split(';')[0]}),'lyric-video.'+ext);
-  msg(ext==='webm'?'Fertig: lyric-video.webm. Falls MP4 nötig: Konvertierung mit ffmpeg oder einem Online-Konverter.':'Fertig: lyric-video.mp4',8000);
+  const vb=new Blob(chunks,{type:mime.split(';')[0]}),vn='lyric-video.'+ext;
+  $('#msg').style.display='none';
+  const url=URL.createObjectURL(vb);$('#resV').src=url;
+  $('#resT').textContent='Video fertig ('+(vb.size/1e6).toFixed(1)+' MB, '+ext.toUpperCase()+'). Prüfe es und speichere es.';
+  $('#resS').onclick=async()=>{const ok=await saveFile(vb,vn);if(!ok)msg('Falls nichts gespeichert wurde: Video oben gedrückt halten oder im Player-Menü speichern.',7000)};
+  $('#resC').onclick=()=>{$('#resMod').style.display='none';$('#resV').pause()};
+  $('#resMod').style.display='flex';
 };
 
 /* ---------- Render-Schleife ---------- */
