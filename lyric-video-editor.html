@@ -28,7 +28,7 @@ details{background:#1d2026;border:1px solid #2b2f37;border-radius:8px;padding:8p
 summary{cursor:pointer;font-weight:600}
 textarea{width:100%;height:110px;margin:8px 0;resize:vertical}
 #list{flex:1;overflow:auto;background:#1d2026;border:1px solid #2b2f37;border-radius:8px;padding:6px;min-height:80px}
-.row{display:grid;grid-template-columns:34px 1fr 72px 72px 70px 70px auto;gap:4px;align-items:center;padding:3px;border-radius:5px}
+.row{display:grid;grid-template-columns:34px 1fr 72px 72px 66px 118px auto;gap:4px;align-items:center;padding:3px;border-radius:5px}
 .row.sel{background:#26324a}
 .row.next{outline:2px solid #d97706}
 .row input,.row select{width:100%;min-width:0}
@@ -85,7 +85,7 @@ kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;
     </div>
     <div class="hint">
       <b>Tap-Modus:</b> Leertaste startet das Audio, danach jedes Mal <kbd>Leertaste</kbd> = nächstes Wort erscheint. <kbd>Enter</kbd> = Text ausblenden (Pause).<br>
-      <b>Feintuning:</b> Blöcke in der Timeline ziehen, Kanten ziehen. <kbd>I</kbd>/<kbd>O</kbd> = Start/Ende des gewählten Blocks auf Abspielposition. <kbd>,</kbd>/<kbd>.</kbd> = Block ±0,05 s. <kbd>←</kbd>/<kbd>→</kbd> = Spulen. <kbd>Entf</kbd> = löschen.
+      <b>Effekte (aus dem Referenzvideo nachgebaut):</b> <i>Cut</i> = neue Zeile, Hintergrund wechselt, Wort kommt riesig und rastet in 4 Frames ein. <i>Wort anhängen</i> = Wort wird an die laufende Zeile gehängt, Zeile springt in die Mitte, neues Wort mit Wisch.<br><b>Feintuning:</b> Blöcke in der Timeline ziehen, Kanten ziehen. <kbd>I</kbd>/<kbd>O</kbd> = Start/Ende des gewählten Blocks auf Abspielposition. <kbd>,</kbd>/<kbd>.</kbd> = Block ±0,05 s. <kbd>←</kbd>/<kbd>→</kbd> = Spulen. <kbd>Entf</kbd> = löschen.
     </div>
   </section>
   <section class="right">
@@ -121,44 +121,86 @@ function msg(t,ms=4000){const m=$('#msg');m.textContent=t;m.style.display='block
 function snapshot(){undo.push(JSON.stringify(cues));if(undo.length>100)undo.shift()}
 function save(){try{localStorage.setItem('lyricEditor',JSON.stringify({cues,nextId,s:{fsize:$('#fsize').value,bgStart:$('#bgStart').value,tapOff:$('#tapOff').value}}))}catch(e){}}
 const placed=()=>cues.filter(c=>c.start!=null).sort((a,b)=>a.start-b.start);
-function bgFor(c,arr){
-  if(c.bg!=='auto')return c.bg;
-  arr=arr||placed();const i=arr.indexOf(c),f=$('#bgStart').value;
-  return (i%2===0)?f:(f==='black'?'white':'black');
+const val=n=>n==='black'?0:255;
+/* Zeilen-Layout: 'add'-Cues hängen ihr Wort an die laufende Zeile, alle anderen starten eine neue Zeile (Hintergrund wechselt) */
+function layout(arr){
+  const out=new Map();let line=0,headBg=null,prevBg=null,words=[];
+  const f=$('#bgStart').value,o=f==='black'?'white':'black';
+  arr.forEach((c,i)=>{
+    const isAdd=c.fx==='add'&&i>0;
+    if(!isAdd){prevBg=headBg;headBg=c.bg!=='auto'?c.bg:(line%2===0?f:o);line++;words=[c.text]}
+    else words.push(c.text);
+    out.set(c,{bg:headBg,prevBg,line:words.join(' '),before:words.slice(0,-1).join(' '),isAdd,prev:i>0?arr[i-1]:null});
+  });
+  return out;
 }
+const bgFor=(c,arr)=>layout(arr||placed()).get(c).bg;
 function activeCue(t,arr){
   let a=null;for(const c of arr){const e=c.end!=null?c.end:c.start+1;if(c.start<=t&&t<e)a=c}return a;
 }
 
-/* ---------- Zeichnen (Vorschau + Export) ---------- */
-const ease=p=>1-Math.pow(1-p,3);
+/* ---------- Zeichnen (Vorschau + Export) ----------
+   Nachgebaut nach Frame-Analyse des Referenzvideos (30 fps):
+   SLAM  (neue Zeile): f0 Hintergrund 22 % -> neue Farbe, neues Wort 5x gross mit Wisch nach links, altes Wort noch sichtbar
+                       f1 Hintergrund 78 %, Wort 5x  | f2 Hintergrund 100 %, Wort 5x, altes Wort unsichtbar
+                       f3 Wort ~4.4x               | f4 Wort springt auf Normalgroesse (leichtes Ueberschwingen 1.08x) | f5 normal
+   ADD   (Wort anhaengen): f0 Ueberblendung altes/neues Zeilen-Layout (Zeile springt in die neue Mitte)
+                       f1-f2 neues Wort mit horizontalem Wisch, ca. 75 % | ab f2.5 scharf */
+const SX=.8, FR=1/30, FONT='"Helvetica Neue",Arial,sans-serif';
+function fit(ctx,W,text){
+  let size=W*.085*($('#fsize').value/100);ctx.font=size+'px '+FONT;
+  const w=ctx.measureText(text).width*SX,max=W*.9;
+  if(w>max){size*=max/w;ctx.font=size+'px '+FONT}
+  return size;
+}
+const mw=(ctx,str,size)=>{ctx.font=size+'px '+FONT;return ctx.measureText(str).width*SX};
+function put(ctx,str,x,y,size,sc,alpha,color,align,blur){
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.font=size+'px '+FONT;ctx.textBaseline='middle';ctx.textAlign=align;
+  if(blur&&'filter' in ctx)ctx.filter='blur('+blur+'px)';
+  ctx.translate(x,y);ctx.scale(SX*sc,sc);ctx.fillText(str,0,0);ctx.restore();
+}
+function smear(ctx,str,x,y,size,sc,color,align,span,W,alpha){
+  const N=9;for(let k=N-1;k>=1;k--)put(ctx,str,x-span*W*k/(N-1),y,size,sc,alpha*.16,color,align,W*.004);
+  put(ctx,str,x,y,size,sc,alpha,color,align,W*.002);
+}
 function draw(t,ctx,W){
-  const arr=placed(), c=activeCue(t,arr);
-  let bg;
-  if(c)bg=bgFor(c,arr);
-  else{const prev=arr.filter(x=>x.start<=t).pop();bg=prev?bgFor(prev,arr):$('#bgStart').value}
-  ctx.setTransform(1,0,0,1,0,0);
-  if('filter' in ctx)ctx.filter='none';
-  ctx.globalAlpha=1;
-  ctx.fillStyle=bg==='black'?'#000':'#fff';ctx.fillRect(0,0,W,W);
+  const arr=placed(),L=layout(arr),c=activeCue(t,arr),f=c?(t-c.start)/FR:0;
+  let bgv;
+  if(c){const I=L.get(c);bgv=val(I.bg);
+    if(c.fx==='slam'&&I.prevBg){const m=f<1?.22:f<2?.78:1;bgv=val(I.prevBg)*(1-m)+val(I.bg)*m}}
+  else{const pc=arr.filter(x=>x.start<=t).pop();bgv=pc?val(L.get(pc).bg):val($('#bgStart').value)}
+  ctx.setTransform(1,0,0,1,0,0);if('filter' in ctx)ctx.filter='none';ctx.globalAlpha=1;
+  ctx.fillStyle='rgb('+Math.round(bgv)+','+Math.round(bgv)+','+Math.round(bgv)+')';ctx.fillRect(0,0,W,W);
   if(!c||!c.text)return;
-  const age=t-c.start, p=Math.min(1,Math.max(0,age/0.18)), e=ease(p);
-  let sc=1,alpha=1,blur=0;
-  if(c.fx==='blur'){sc=1+(1-e)*.45;alpha=.2+.8*e;blur=(1-e)*W*.018}
-  else if(c.fx==='zoom'){sc=1+(1-e)*.9;alpha=.3+.7*e}
-  else if(c.fx==='pop'){const k=1.70158,x=p-1;sc=.55+.45*(1+(k+1)*x*x*x+k*x*x)}
-  const SX=.8; let size=W*.085*($('#fsize').value/100);
-  ctx.font=`${size}px "Helvetica Neue",Arial,sans-serif`;
-  const wide=ctx.measureText(c.text).width*SX, maxW=W*.9;
-  if(wide>maxW){size*=maxW/wide;ctx.font=`${size}px "Helvetica Neue",Arial,sans-serif`}
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle=bg==='black'?'#fff':'#000';
-  ctx.globalAlpha=alpha;
-  if(blur>0.2&&'filter' in ctx)ctx.filter=`blur(${blur}px)`;
-  ctx.translate(W/2,W/2);ctx.scale(SX*sc,sc);
-  ctx.fillText(c.text,0,0);
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
-  if('filter' in ctx)ctx.filter='none';
+  const I=L.get(c),col=val(I.bg)===0?'#fff':'#000',cy=W/2,cx0=W/2;
+  if(c.fx==='slam'){
+    if(f<2.5&&I.prev){const pI=L.get(I.prev),ps=fit(ctx,W,pI.line);
+      put(ctx,pI.line,cx0,cy,ps,1,1,val(pI.bg)===0?'#fff':'#000','center',f<1?.8:0)}
+    const size=fit(ctx,W,c.text);
+    if(f<2)smear(ctx,c.text,cx0,cy,size,5,col,'center',f<1?.06:.025,W,1);
+    else if(f<3)put(ctx,c.text,cx0,cy,size,5,1,col,'center');
+    else if(f<4)put(ctx,c.text,cx0,cy,size,4.4,1,col,'center',W*.002);
+    else put(ctx,c.text,cx0,cy,size,f<5?1.08:1,1,col,'center');
+  }else if(c.fx==='add'&&I.isAdd){
+    const size=fit(ctx,W,I.line),total=mw(ctx,I.line,size),x0=cx0-total/2;
+    if(f<1){
+      put(ctx,I.before,cx0,cy,size,1,.5,col,'center');
+      put(ctx,I.line,cx0,cy,size,1,.5,col,'center');
+    }else{
+      put(ctx,I.before,x0,cy,size,1,1,col,'left');
+      const wx=x0+mw(ctx,I.before+' ',size);
+      if(f<2.5)smear(ctx,c.text,wx,cy,size,1,col,'left',.035,W,.75);
+      else put(ctx,c.text,wx,cy,size,1,1,col,'left');
+    }
+  }else{
+    const p=Math.min(1,Math.max(0,f*FR/0.18)),e=1-Math.pow(1-p,3);
+    let sc=1,alpha=1,blur=0;
+    if(c.fx==='blur'){sc=1+(1-e)*.45;alpha=.2+.8*e;blur=(1-e)*W*.018}
+    else if(c.fx==='zoom'){sc=1+(1-e)*.9;alpha=.3+.7*e}
+    else if(c.fx==='pop'){const k=1.70158,x=p-1;sc=.55+.45*(1+(k+1)*x*x*x+k*x*x)}
+    put(ctx,c.text,cx0,cy,fit(ctx,W,c.text),sc,alpha,col,'center',blur);
+  }
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;if('filter' in ctx)ctx.filter='none';
 }
 
 /* ---------- Audio laden ---------- */
@@ -188,11 +230,11 @@ $('#bPlay').onclick=togglePlay;
 function applyLyrics(replace){
   const lines=$('#lyr').value.split('\n').map(s=>s.trim()).filter(Boolean);
   let items=[];
-  for(const l of lines){if($('#split').checked)items.push(...l.split(/\s+/));else items.push(l)}
+  for(const l of lines){if($('#split').checked)l.split(/\s+/).forEach((w,i)=>items.push({t:w,fx:i?'add':'slam'}));else items.push({t:l,fx:'slam'})}
   if(!items.length)return;
   snapshot();
   if(replace)cues=[];
-  for(const t of items)cues.push({id:nextId++,text:t,start:null,end:null,bg:'auto',fx:'none'});
+  for(const it of items)cues.push({id:nextId++,text:it.t,start:null,end:null,bg:'auto',fx:it.fx});
   tapIdx=cues.findIndex(c=>c.start==null);if(tapIdx<0)tapIdx=cues.length;
   $('#lyr').value='';refresh();
   msg(items.length+' Einblendungen angelegt. Weiter mit Tap-Modus.');
@@ -231,7 +273,7 @@ function renderList(){
     d.className='row'+(c.id===sel?' sel':'')+(tapMode&&i===tapIdx?' next':'');d.dataset.id=c.id;
     d.innerHTML=`<span class="n">${i+1}</span><input class="t" value=""><input class="s" type="number" step="0.01" placeholder="Start"><input class="e" type="number" step="0.01" placeholder="Ende">
       <select class="bg"><option value="auto">auto</option><option value="black">schwarz</option><option value="white">weiß</option></select>
-      <select class="fx"><option value="none">kein FX</option><option value="blur">Blur</option><option value="zoom">Zoom</option><option value="pop">Pop</option></select>
+      <select class="fx"><option value="slam">Cut (neue Zeile)</option><option value="add">Wort anhängen</option><option value="none">hart</option><option value="zoom">Zoom</option><option value="blur">Blur</option><option value="pop">Pop</option></select>
       <span class="acts"><button class="here" title="Start auf Abspielposition setzen">⌖</button><button class="nx" title="Tap-Modus hier fortsetzen">⏭</button><button class="del" title="Löschen">✕</button></span>`;
     d.querySelector('.t').value=c.text;
     d.querySelector('.s').value=c.start??'';d.querySelector('.e').value=c.end??'';
