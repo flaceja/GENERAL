@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lyric-Video-Editor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14161a;color:#e6e8eb;font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#1d2026;border-bottom:1px solid #2b2f37;flex-wrap:wrap}
+header h1{font-size:15px;margin:0 12px 0 0;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#2b2f37;border:1px solid #3a3f49;border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{background:#363b45}
+button.pri{background:#2563eb;border-color:#2563eb}
+button.pri:hover{background:#1d4fd0}
+button.on{background:#d97706;border-color:#d97706}
+input,select,textarea{background:#101216;border:1px solid #3a3f49;border-radius:5px;padding:4px 6px}
+main{flex:1;display:grid;grid-template-columns:minmax(340px,520px) 1fr;gap:10px;padding:10px;min-height:0}
+.left{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+#cv{width:100%;max-width:min(380px,40vh);aspect-ratio:1/1;border:1px solid #2b2f37;background:#000;align-self:center}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#time{font-variant-numeric:tabular-nums;min-width:110px}
+#bTap{background:#d97706;border-color:#d97706;font-weight:700;padding:10px 26px;font-size:16px}
+#bTap:hover{background:#b45f04}
+.right{display:flex;flex-direction:column;gap:8px;min-height:0}
+details{background:#1d2026;border:1px solid #2b2f37;border-radius:8px;padding:8px}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;height:110px;margin:8px 0;resize:vertical}
+#list{flex:1;overflow:auto;background:#1d2026;border:1px solid #2b2f37;border-radius:8px;padding:6px;min-height:80px}
+.row{display:grid;grid-template-columns:34px 1fr 72px 72px 70px 70px auto;gap:4px;align-items:center;padding:3px;border-radius:5px}
+.row.sel{background:#26324a}
+.row.next{outline:2px solid #d97706}
+.row input,.row select{width:100%;min-width:0}
+.row .n{color:#8a93a3;text-align:center;font-size:12px}
+.row .acts{display:flex;gap:2px}
+.row .acts button{padding:3px 6px}
+.hint{color:#8a93a3;font-size:12px}
+.tl{background:#1d2026;border-top:1px solid #2b2f37;padding:6px 10px 10px}
+.tlbar{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+#scroll{overflow-x:auto;overflow-y:hidden;background:#101216;border:1px solid #2b2f37;border-radius:6px}
+#inner{position:relative;height:164px;user-select:none;touch-action:none}
+#wave{position:absolute;left:0;top:0;height:100px;display:block}
+.blk{position:absolute;height:26px;border-radius:4px;border:1px solid #666;font-size:12px;line-height:24px;padding:0 8px;overflow:hidden;white-space:nowrap;cursor:grab}
+.blk.b{background:#222;color:#fff}.blk.w{background:#e8e8e8;color:#000}
+.blk.sel{outline:2px solid #3b82f6;z-index:3}
+.blk i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:rgba(80,140,255,.55)}
+.blk i.l{left:0}.blk i.r{right:0}
+.blk span{pointer-events:none}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#ef4444;pointer-events:none;z-index:5}
+#msg{position:fixed;right:14px;bottom:14px;background:#2b2f37;border:1px solid #3a3f49;padding:10px 14px;border-radius:8px;display:none;max-width:380px;z-index:20}
+kbd{background:#2b2f37;border:1px solid #3a3f49;border-radius:4px;padding:0 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lyric-Video-Editor</h1>
+  <button id="bAudio" class="pri">1. Audio laden</button>
+  <input type="file" id="fAudio" accept="audio/*,video/*" hidden>
+  <button id="bUndo" title="Strg+Z">Rückgängig</button>
+  <button id="bSave">Projekt speichern</button>
+  <button id="bLoad">Projekt laden</button>
+  <input type="file" id="fProj" accept=".json" hidden>
+  <span style="flex:1"></span>
+  <label>Auflösung <select id="xres"><option value="1080">1080×1080</option><option value="720" selected>720×720</option><option value="576">576×576</option></select></label>
+  <label><input type="checkbox" id="xtrim"> Nach letztem Wort enden</label>
+  <button id="bExport" class="pri">4. Video exportieren</button>
+</header>
+<main>
+  <section class="left">
+    <canvas id="cv" width="540" height="540"></canvas>
+    <div class="bar">
+      <button id="bPlay">▶ Play</button>
+      <span id="time">0:00.00 / 0:00.00</span>
+      <label>Tempo <select id="speed"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option></select></label>
+    </div>
+    <div class="bar">
+      <button id="bTapMode">3. Tap-Modus: aus</button>
+      <button id="bTap" style="display:none">TAP</button>
+      <label title="Menschen tippen ca. 0,1 s zu spät. Der Wert wird abgezogen.">Reaktions-Offset <input id="tapOff" type="number" value="100" step="10" style="width:64px"> ms</label>
+    </div>
+    <div class="bar">
+      <label>Schriftgröße <input id="fsize" type="range" min="40" max="200" value="100"></label>
+      <label>Start-Hintergrund <select id="bgStart"><option value="black">schwarz</option><option value="white">weiß</option></select></label>
+    </div>
+    <div class="hint">
+      <b>Tap-Modus:</b> Leertaste startet das Audio, danach jedes Mal <kbd>Leertaste</kbd> = nächstes Wort erscheint. <kbd>Enter</kbd> = Text ausblenden (Pause).<br>
+      <b>Feintuning:</b> Blöcke in der Timeline ziehen, Kanten ziehen. <kbd>I</kbd>/<kbd>O</kbd> = Start/Ende des gewählten Blocks auf Abspielposition. <kbd>,</kbd>/<kbd>.</kbd> = Block ±0,05 s. <kbd>←</kbd>/<kbd>→</kbd> = Spulen. <kbd>Entf</kbd> = löschen.
+    </div>
+  </section>
+  <section class="right">
+    <details open>
+      <summary>2. Lyrics eingeben</summary>
+      <textarea id="lyr" placeholder="Eine Zeile = eine Einblendung. Schreib den Text so, wie er erscheinen soll."></textarea>
+      <div class="bar">
+        <label><input type="checkbox" id="split"> jedes Wort einzeln</label>
+        <button id="bReplace">Ersetzen</button>
+        <button id="bAppend">Anhängen</button>
+      </div>
+    </details>
+    <div id="list"></div>
+  </section>
+</main>
+<section class="tl">
+  <div class="tlbar"><b>Timeline</b><label>Zoom <input id="zoom" type="range" min="10" max="400" value="80"></label>
+    <label><input type="checkbox" id="snap" checked> Einrasten</label></div>
+  <div id="scroll"><div id="inner"><canvas id="wave"></canvas><div id="ph"></div></div></div>
+</section>
+<audio id="audio" preload="auto"></audio>
+<div id="msg"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const audio=$('#audio'), cv=$('#cv'), cx=cv.getContext('2d');
+let cues=[], nextId=1, sel=null, tapIdx=0, tapMode=false, dur=0, peaks=null, pps=80, undo=[], exporting=false;
+
+/* ---------- Helfer ---------- */
+const fmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')};
+const r2=x=>Math.round(x*100)/100;
+function msg(t,ms=4000){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);if(ms)msg.t=setTimeout(()=>m.style.display='none',ms)}
+function snapshot(){undo.push(JSON.stringify(cues));if(undo.length>100)undo.shift()}
+function save(){try{localStorage.setItem('lyricEditor',JSON.stringify({cues,nextId,s:{fsize:$('#fsize').value,bgStart:$('#bgStart').value,tapOff:$('#tapOff').value}}))}catch(e){}}
+const placed=()=>cues.filter(c=>c.start!=null).sort((a,b)=>a.start-b.start);
+function bgFor(c,arr){
+  if(c.bg!=='auto')return c.bg;
+  arr=arr||placed();const i=arr.indexOf(c),f=$('#bgStart').value;
+  return (i%2===0)?f:(f==='black'?'white':'black');
+}
+function activeCue(t,arr){
+  let a=null;for(const c of arr){const e=c.end!=null?c.end:c.start+1;if(c.start<=t&&t<e)a=c}return a;
+}
+
+/* ---------- Zeichnen (Vorschau + Export) ---------- */
+const ease=p=>1-Math.pow(1-p,3);
+function draw(t,ctx,W){
+  const arr=placed(), c=activeCue(t,arr);
+  let bg;
+  if(c)bg=bgFor(c,arr);
+  else{const prev=arr.filter(x=>x.start<=t).pop();bg=prev?bgFor(prev,arr):$('#bgStart').value}
+  ctx.setTransform(1,0,0,1,0,0);
+  if('filter' in ctx)ctx.filter='none';
+  ctx.globalAlpha=1;
+  ctx.fillStyle=bg==='black'?'#000':'#fff';ctx.fillRect(0,0,W,W);
+  if(!c||!c.text)return;
+  const age=t-c.start, p=Math.min(1,Math.max(0,age/0.18)), e=ease(p);
+  let sc=1,alpha=1,blur=0;
+  if(c.fx==='blur'){sc=1+(1-e)*.45;alpha=.2+.8*e;blur=(1-e)*W*.018}
+  else if(c.fx==='zoom'){sc=1+(1-e)*.9;alpha=.3+.7*e}
+  else if(c.fx==='pop'){const k=1.70158,x=p-1;sc=.55+.45*(1+(k+1)*x*x*x+k*x*x)}
+  const SX=.8; let size=W*.085*($('#fsize').value/100);
+  ctx.font=`${size}px "Helvetica Neue",Arial,sans-serif`;
+  const wide=ctx.measureText(c.text).width*SX, maxW=W*.9;
+  if(wide>maxW){size*=maxW/wide;ctx.font=`${size}px "Helvetica Neue",Arial,sans-serif`}
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=bg==='black'?'#fff':'#000';
+  ctx.globalAlpha=alpha;
+  if(blur>0.2&&'filter' in ctx)ctx.filter=`blur(${blur}px)`;
+  ctx.translate(W/2,W/2);ctx.scale(SX*sc,sc);
+  ctx.fillText(c.text,0,0);
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
+  if('filter' in ctx)ctx.filter='none';
+}
+
+/* ---------- Audio laden ---------- */
+$('#bAudio').onclick=()=>$('#fAudio').click();
+$('#fAudio').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  audio.src=URL.createObjectURL(f);
+  await new Promise(r=>audio.onloadedmetadata=r);
+  dur=audio.duration;peaks=null;
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
+    const ch=buf.getChannelData(0),per=200,n=Math.ceil(buf.duration*per),step=buf.sampleRate/per;
+    peaks=new Float32Array(n);let mx=0;
+    for(let i=0;i<n;i++){let m=0;const a=Math.floor(i*step),b=Math.min(ch.length,Math.floor((i+1)*step));for(let j=a;j<b;j+=4){const v=Math.abs(ch[j]);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
+    if(mx>0)for(let i=0;i<n;i++)peaks[i]/=mx;
+  }catch(err){peaks=null}
+  setZoom($('#zoom').value);msg('Audio geladen: '+fmt(dur));
+};
+audio.onplay=()=>$('#bPlay').textContent='⏸ Pause';
+audio.onpause=()=>$('#bPlay').textContent='▶ Play';
+$('#speed').onchange=()=>audio.playbackRate=+$('#speed').value;
+function togglePlay(){if(!audio.src)return msg('Zuerst Audio laden.');audio.paused?audio.play():audio.pause()}
+$('#bPlay').onclick=togglePlay;
+
+/* ---------- Lyrics → Cues ---------- */
+function applyLyrics(replace){
+  const lines=$('#lyr').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let items=[];
+  for(const l of lines){if($('#split').checked)items.push(...l.split(/\s+/));else items.push(l)}
+  if(!items.length)return;
+  snapshot();
+  if(replace)cues=[];
+  for(const t of items)cues.push({id:nextId++,text:t,start:null,end:null,bg:'auto',fx:'none'});
+  tapIdx=cues.findIndex(c=>c.start==null);if(tapIdx<0)tapIdx=cues.length;
+  $('#lyr').value='';refresh();
+  msg(items.length+' Einblendungen angelegt. Weiter mit Tap-Modus.');
+}
+$('#bReplace').onclick=()=>{if(cues.some(c=>c.start!=null)&&!confirm('Alle bisherigen Einblendungen und Zeiten ersetzen?'))return;applyLyrics(true)};
+$('#bAppend').onclick=()=>applyLyrics(false);
+
+/* ---------- Tap-Modus ---------- */
+function setTapMode(on){
+  tapMode=on;$('#bTapMode').textContent='3. Tap-Modus: '+(on?'AN':'aus');$('#bTapMode').classList.toggle('on',on);
+  $('#bTap').style.display=on?'':'none';
+  if(on){const i=cues.findIndex(c=>c.start==null);if(i>=0)tapIdx=i;}
+  renderList();
+}
+$('#bTapMode').onclick=()=>setTapMode(!tapMode);
+function tap(){
+  const c=cues[tapIdx];if(!c)return msg('Keine weiteren Wörter. Neue Lyrics anlegen oder Tap-Position in der Liste wählen (⏭).');
+  const t=Math.max(0,r2(audio.currentTime-($('#tapOff').value/1000)*audio.playbackRate));
+  snapshot();
+  c.start=t;c.end=r2(t+.6);c.gap=false;
+  if(tapIdx>0){const p=cues[tapIdx-1];if(p.start!=null&&p.start<t&&!(p.gap&&p.end<=t))p.end=t}
+  tapIdx++;sel=c.id;refresh();
+}
+function tapEnd(){
+  const p=cues[tapIdx-1];if(!p||p.start==null)return;
+  snapshot();p.end=r2(Math.max(p.start+.05,audio.currentTime-($('#tapOff').value/1000)*audio.playbackRate));p.gap=true;refresh();
+}
+$('#bTap').onmousedown=e=>{e.preventDefault();tap()};
+
+/* ---------- Liste ---------- */
+function renderList(){
+  const L=$('#list');L.innerHTML='';
+  if(!cues.length){L.innerHTML='<div class="hint" style="padding:10px">Noch keine Einblendungen. Lyrics oben eingeben und „Ersetzen“ klicken.</div>';return}
+  cues.forEach((c,i)=>{
+    const d=document.createElement('div');
+    d.className='row'+(c.id===sel?' sel':'')+(tapMode&&i===tapIdx?' next':'');d.dataset.id=c.id;
+    d.innerHTML=`<span class="n">${i+1}</span><input class="t" value=""><input class="s" type="number" step="0.01" placeholder="Start"><input class="e" type="number" step="0.01" placeholder="Ende">
+      <select class="bg"><option value="auto">auto</option><option value="black">schwarz</option><option value="white">weiß</option></select>
+      <select class="fx"><option value="none">kein FX</option><option value="blur">Blur</option><option value="zoom">Zoom</option><option value="pop">Pop</option></select>
+      <span class="acts"><button class="here" title="Start auf Abspielposition setzen">⌖</button><button class="nx" title="Tap-Modus hier fortsetzen">⏭</button><button class="del" title="Löschen">✕</button></span>`;
+    d.querySelector('.t').value=c.text;
+    d.querySelector('.s').value=c.start??'';d.querySelector('.e').value=c.end??'';
+    d.querySelector('.bg').value=c.bg;d.querySelector('.fx').value=c.fx;
+    const upd=fn=>{snapshot();fn();refresh()};
+    d.querySelector('.t').onchange=e=>upd(()=>c.text=e.target.value);
+    d.querySelector('.s').onchange=e=>upd(()=>{c.start=e.target.value===''?null:Math.max(0,+e.target.value);if(c.start!=null&&(c.end==null||c.end<=c.start))c.end=r2(c.start+.6)});
+    d.querySelector('.e').onchange=e=>upd(()=>{c.end=e.target.value===''?null:+e.target.value});
+    d.querySelector('.bg').onchange=e=>upd(()=>c.bg=e.target.value);
+    d.querySelector('.fx').onchange=e=>upd(()=>{c.fx=e.target.value;if(c.start!=null)audio.currentTime=c.start});
+    d.querySelector('.here').onclick=()=>upd(()=>{c.start=r2(audio.currentTime);c.end=r2(c.start+.6)});
+    d.querySelector('.nx').onclick=()=>{tapIdx=i;renderList()};
+    d.querySelector('.del').onclick=()=>upd(()=>{cues=cues.filter(x=>x!==c);if(tapIdx>cues.length)tapIdx=cues.length});
+    d.addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;select(c.id,false);});
+    d.addEventListener('dblclick',e=>{if(c.start!=null&&e.target.tagName!=='INPUT')audio.currentTime=c.start});
+    L.appendChild(d);
+  });
+}
+function select(id,scroll){
+  sel=id;
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',+r.dataset.id===id));
+  document.querySelectorAll('.blk').forEach(b=>b.classList.toggle('sel',+b.dataset.id===id));
+  const c=cues.find(x=>x.id===id);if(c&&c.start!=null&&scroll!==false&&!audio.currentTime)audio.currentTime=c.start;
+}
+function refresh(){renderList();renderTimeline();save()}
+
+/* ---------- Timeline ---------- */
+const scroll=$('#scroll'), inner=$('#inner'), wave=$('#wave'), wctx=wave.getContext('2d');
+function setZoom(v){
+  pps=+v;if(dur)pps=Math.min(pps,Math.floor(30000/dur));
+  renderTimeline();
+}
+$('#zoom').oninput=e=>setZoom(e.target.value);
+function renderTimeline(){
+  const W=Math.max(300,Math.ceil(dur*pps)+40);
+  inner.style.width=W+'px';wave.width=W;wave.style.width=W+'px';wave.height=100;
+  wctx.clearRect(0,0,W,100);
+  wctx.fillStyle='#8a93a3';wctx.font='11px system-ui';wctx.strokeStyle='#2b2f37';
+  const step=pps>=150?.5:pps>=60?1:pps>=25?5:10;
+  for(let s=0;s<=dur+.01;s+=step){const x=s*pps+.5;wctx.beginPath();wctx.moveTo(x,0);wctx.lineTo(x,100);wctx.stroke();wctx.fillText(fmt(s).replace(/\.00$/,''),x+3,12)}
+  if(peaks){wctx.fillStyle='#3b6fd4';
+    for(let x=0;x<W;x++){const i=Math.floor(x/pps*200);const v=peaks[i]||0,h=v*38;wctx.fillRect(x,62-h,1,h*2+1)}}
+  inner.querySelectorAll('.blk').forEach(b=>b.remove());
+  const arr=placed();
+  arr.forEach((c,i)=>{
+    const b=document.createElement('div');b.dataset.id=c.id;
+    b.className='blk '+(bgFor(c,arr)==='black'?'b':'w')+(c.id===sel?' sel':'');
+    b.style.top=(104+(i%2)*28)+'px';
+    b.innerHTML='<i class="l"></i><span></span><i class="r"></i>';
+    b.querySelector('span').textContent=c.text;
+    place(c,b);inner.appendChild(b);
+  });
+}
+function place(c,b){const e=c.end!=null?c.end:c.start+.6;b.style.left=(c.start*pps)+'px';b.style.width=Math.max(8,(e-c.start)*pps)+'px'}
+// Ziehen
+let drag=null;
+inner.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.blk');
+  const x=e.clientX-inner.getBoundingClientRect().left;
+  if(!b){drag={mode:'seek'};audio.currentTime=Math.min(dur,Math.max(0,x/pps));inner.setPointerCapture(e.pointerId);return}
+  const c=cues.find(z=>z.id===+b.dataset.id);select(c.id,false);
+  const mode=e.target.classList.contains('l')?'l':e.target.classList.contains('r')?'r':'m';
+  drag={mode,c,b,x0:e.clientX,s0:c.start,e0:c.end!=null?c.end:c.start+.6,moved:false};
+  inner.setPointerCapture(e.pointerId);
+});
+inner.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(drag.mode==='seek'){const x=e.clientX-inner.getBoundingClientRect().left;audio.currentTime=Math.min(dur,Math.max(0,x/pps));return}
+  const dx=(e.clientX-drag.x0)/pps;if(!drag.moved&&Math.abs(dx)*pps<3)return;
+  if(!drag.moved){snapshot();drag.moved=true}
+  const c=drag.c,snapOn=$('#snap').checked,pts=[];
+  if(snapOn){cues.forEach(o=>{if(o!==c&&o.start!=null){pts.push(o.start);if(o.end!=null)pts.push(o.end)}});pts.push(audio.currentTime)}
+  const sn=v=>{if(!snapOn)return r2(v);for(const p of pts)if(Math.abs(p-v)*pps<6)return p;return r2(v)};
+  if(drag.mode==='m'){const len=drag.e0-drag.s0;let s=Math.max(0,drag.s0+dx);const a=sn(s),b=sn(s+len)-len;s=(Math.abs(a-s)<=Math.abs(b-s)?a:b);s=Math.max(0,s);c.start=r2(s);c.end=r2(s+len)}
+  else if(drag.mode==='l'){c.start=Math.min(sn(Math.max(0,drag.s0+dx)),drag.e0-.05)}
+  else{c.end=Math.max(sn(drag.e0+dx),drag.s0+.05)}
+  place(c,drag.b);
+  const row=document.querySelector(`.row[data-id="${c.id}"]`);
+  if(row){row.querySelector('.s').value=c.start;row.querySelector('.e').value=c.end}
+});
+inner.addEventListener('pointerup',()=>{const m=drag&&drag.moved;drag=null;if(m)refresh()});
+
+/* ---------- Tastatur ---------- */
+document.addEventListener('keydown',e=>{
+  const tag=e.target.tagName;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&tag!=='TEXTAREA'){e.preventDefault();doUndo();return}
+  if(tag==='INPUT'&&e.target.type!=='range'&&e.target.type!=='checkbox'||tag==='TEXTAREA'||tag==='SELECT')return;
+  if(e.key===' '){e.preventDefault();if(tapMode&&!audio.paused)tap();else togglePlay();return}
+  if(e.key==='Enter'&&tapMode){e.preventDefault();tapEnd();return}
+  const c=cues.find(x=>x.id===sel);
+  if(e.key==='ArrowLeft'){audio.currentTime=Math.max(0,audio.currentTime-(e.shiftKey?.1:1));e.preventDefault()}
+  else if(e.key==='ArrowRight'){audio.currentTime=Math.min(dur,audio.currentTime+(e.shiftKey?.1:1));e.preventDefault()}
+  else if(c&&e.key.toLowerCase()==='i'){snapshot();c.start=r2(audio.currentTime);if(c.end==null||c.end<=c.start)c.end=r2(c.start+.6);refresh()}
+  else if(c&&e.key.toLowerCase()==='o'&&c.start!=null){snapshot();c.end=Math.max(r2(audio.currentTime),r2(c.start+.05));refresh()}
+  else if(c&&c.start!=null&&(e.key===','||e.key==='.')){snapshot();const d=e.key===','?-.05:.05;c.start=Math.max(0,r2(c.start+d));if(c.end!=null)c.end=r2(c.end+d);refresh()}
+  else if(c&&(e.key==='Delete'||e.key==='Backspace')){snapshot();cues=cues.filter(x=>x!==c);sel=null;refresh()}
+});
+function doUndo(){if(!undo.length)return msg('Nichts zum Rückgängigmachen.');cues=JSON.parse(undo.pop());refresh()}
+$('#bUndo').onclick=doUndo;
+
+/* ---------- Projekt speichern/laden ---------- */
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+$('#bSave').onclick=()=>download(new Blob([JSON.stringify({cues,nextId,fsize:$('#fsize').value,bgStart:$('#bgStart').value},null,1)],{type:'application/json'}),'lyric-projekt.json');
+$('#bLoad').onclick=()=>$('#fProj').click();
+$('#fProj').onchange=async e=>{
+  try{const j=JSON.parse(await e.target.files[0].text());snapshot();cues=j.cues||[];nextId=j.nextId||cues.length+1;
+    if(j.fsize)$('#fsize').value=j.fsize;if(j.bgStart)$('#bgStart').value=j.bgStart;refresh();msg('Projekt geladen.')}
+  catch(err){msg('Datei konnte nicht gelesen werden.')}
+};
+
+/* ---------- Export ---------- */
+let AC=null,msd=null,mon=null;
+function ensureAC(){
+  if(AC)return;
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const src=AC.createMediaElementSource(audio);
+  msd=AC.createMediaStreamDestination();mon=AC.createGain();
+  src.connect(msd);src.connect(mon);mon.connect(AC.destination);
+}
+$('#bExport').onclick=async()=>{
+  if(exporting)return;
+  if(!audio.src)return msg('Zuerst Audio laden.');
+  if(!placed().length&&!confirm('Es sind noch keine Zeiten gesetzt. Trotzdem exportieren?'))return;
+  if(!window.MediaRecorder)return msg('Dieser Browser kann keine Videos aufnehmen. Bitte Chrome oder Edge verwenden.',0);
+  ensureAC();if(AC.state==='suspended')await AC.resume();
+  const W=+$('#xres').value, ec=document.createElement('canvas');ec.width=ec.height=W;const ectx=ec.getContext('2d');
+  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/webm;codecs=h264,opus','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)return msg('Kein unterstütztes Videoformat gefunden.',0);
+  const arr=placed();
+  let endT=dur;if($('#xtrim').checked&&arr.length)endT=Math.min(dur,Math.max(...arr.map(c=>c.end??c.start+.6))+.5);
+  const stream=ec.captureStream(30);
+  msd.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:W>=1080?12e6:8e6});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  exporting=true;mon.gain.value=0;audio.pause();audio.playbackRate=1;audio.currentTime=0;
+  draw(0,ectx,W);
+  const done=new Promise(r=>rec.onstop=r);
+  rec.start(250);await audio.play();
+  msg('Export läuft in Echtzeit. Bitte diesen Tab offen und im Vordergrund lassen …',0);
+  await new Promise(res=>{
+    (function f(){
+      const t=audio.currentTime;draw(t,ectx,W);
+      $('#msg').textContent='Export: '+Math.round(t/endT*100)+' % (Tab im Vordergrund lassen)';
+      if(t>=endT||audio.ended||audio.paused&&t>0)res();else requestAnimationFrame(f);
+    })();
+  });
+  audio.pause();rec.stop();await done;
+  mon.gain.value=1;exporting=false;$('#speed').onchange();
+  const ext=mime.startsWith('video/mp4')?'mp4':'webm';
+  download(new Blob(chunks,{type:mime.split(';')[0]}),'lyric-video.'+ext);
+  msg(ext==='webm'?'Fertig: lyric-video.webm. Falls MP4 nötig: Konvertierung mit ffmpeg oder einem Online-Konverter.':'Fertig: lyric-video.mp4',8000);
+};
+
+/* ---------- Render-Schleife ---------- */
+function loop(){
+  if(!exporting){
+    draw(audio.currentTime,cx,cv.width);
+    $('#time').textContent=fmt(audio.currentTime)+' / '+fmt(dur);
+    const x=audio.currentTime*pps;$('#ph').style.left=x+'px';
+    if(!audio.paused){const l=scroll.scrollLeft,w=scroll.clientWidth;if(x>l+w-40||x<l)scroll.scrollLeft=Math.max(0,x-60)}
+  }
+  requestAnimationFrame(loop);
+}
+['fsize','bgStart','tapOff'].forEach(id=>$('#'+id).onchange=()=>{renderTimeline();save()});
+$('#fsize').oninput=save;
+
+try{const s=JSON.parse(localStorage.getItem('lyricEditor')||'null');
+  if(s){cues=s.cues||[];nextId=s.nextId||1;if(s.s){$('#fsize').value=s.s.fsize;$('#bgStart').value=s.s.bgStart;$('#tapOff').value=s.s.tapOff}}}catch(e){}
+renderList();renderTimeline();loop();
+</script>
+</body>
+</html>
